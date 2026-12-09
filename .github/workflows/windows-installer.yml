@@ -1,0 +1,81 @@
+name: Windows installer
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[audio,serial,test]" pyinstaller
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Work out the version
+        id: ver
+        shell: bash
+        run: |
+          v=$(python -c "import openfm; print(openfm.__version__)")
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$v" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version $v"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Bundle with PyInstaller
+        run: >
+          pyinstaller --noconfirm --clean --console
+          --name openfm-tnc --paths .
+          --hidden-import sounddevice --hidden-import serial
+          --collect-data _sounddevice_data
+          packaging/windows/launcher.py
+
+      - name: Check the bundled program starts
+        run: dist\openfm-tnc\openfm-tnc.exe --version
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.ver.outputs.version }}" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Zip portable build
+        shell: pwsh
+        run: Compress-Archive -Path dist\openfm-tnc\* -DestinationPath dist\OpenFM-TNC-${{ steps.ver.outputs.version }}-windows-x64-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenFM-TNC-windows
+          path: |
+            dist/*-setup.exe
+            dist/*-portable.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          files=(dist/*-setup.exe dist/*-portable.zip)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "OpenFM-TNC $GITHUB_REF_NAME" --notes "OpenFM-TNC 1.0.0: OFDM/ARQ soundcard modem and TNC for VHF/UHF FM radios.
+
+          Windows: run the setup program, or unzip the portable build. Both include Python and every dependency; nothing else needs to be installed."
+          fi

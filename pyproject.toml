@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openfm-tnc"
+version = "1.0.0"
+description = "OFDM/ARQ soundcard modem and TNC for FM radios"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Communications :: Ham Radio",
+]
+
+[project.optional-dependencies]
+audio = ["sounddevice>=0.4"]
+serial = ["pyserial>=3.5"]
+test = ["pytest>=7"]
+
+[project.scripts]
+openfm-tnc = "openfm.cli:main"
+
+[tool.setuptools]
+packages = ["openfm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
