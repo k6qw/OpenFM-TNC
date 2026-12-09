@@ -34,6 +34,7 @@ import numpy as np
 from .ofdm import FS
 
 BLOCK = 960  # 20 ms
+_PREFILL = 3  # UDP cable jitter buffer, in blocks
 
 
 class AudioBackend:
@@ -160,6 +161,10 @@ class UdpAudio(AudioBackend):
     def start(self, on_input, loop):
         def run():
             period = BLOCK / FS
+            fifo = collections.deque()  # received blocks, in arrival order
+            queued = 0                  # samples waiting in fifo
+            playing = False
+            waited = 0
             t_next = time.monotonic()
             while not self._stop.is_set():
                 t_next += period
@@ -169,19 +174,43 @@ class UdpAudio(AudioBackend):
                         self.sock.sendto(out.tobytes(), self.peer)
                     except OSError:
                         pass
-                rx = self._rng.normal(0, self.noise, BLOCK).astype(np.float32)
                 while True:
                     try:
                         pkt = self.sock.recv(65536)
                     except (BlockingIOError, OSError):
                         break
                     blk = np.frombuffer(pkt, dtype=np.float32)
-                    rx[: len(blk)] += blk[:BLOCK]
+                    fifo.append(blk)
+                    queued += len(blk)
+                # Jitter buffer: after a gap, hold the stream back by
+                # _PREFILL blocks so late wakeups (coarse OS timers) do not
+                # starve it in the middle of a transmission.
+                if not playing and fifo:
+                    waited += 1
+                    if queued >= _PREFILL * BLOCK or waited > _PREFILL:
+                        playing = True
+                rx = self._rng.normal(0, self.noise, BLOCK).astype(np.float32)
+                if playing:
+                    pos = 0
+                    while pos < BLOCK and fifo:
+                        blk = fifo[0]
+                        n = min(BLOCK - pos, len(blk))
+                        rx[pos:pos + n] += blk[:n]
+                        pos += n
+                        queued -= n
+                        if n == len(blk):
+                            fifo.popleft()
+                        else:
+                            fifo[0] = blk[n:]
+                    if not fifo:
+                        playing, waited = False, 0
                 on_input(rx)
+                # Keep real time on average: when a wakeup is late, run the
+                # missed blocks straight away instead of dropping them.
                 delay = t_next - time.monotonic()
                 if delay > 0:
                     time.sleep(delay)
-                else:
+                elif delay < -1.0:
                     t_next = time.monotonic()
 
         self._thread = threading.Thread(target=run, name="udp-audio", daemon=True)
