@@ -157,25 +157,71 @@ instead (then start the TNC with `--ptt none`).
 
 ### Winlink Express
 
-Winlink Express runs on Windows (or under Wine).
+Winlink Express runs on Windows (or under Wine on Linux). OpenFM-TNC takes the
+place of the Vara FM program, so you use Winlink Express's **Vara FM** sessions:
 
-1. Pick the **VARA FM P2P** session (or the
-   matching Winlink session for a gateway that runs OpenFM-TNC) and open it.
-2. In the session's **Settings → VARA TNC setup**, set the host to the
-   computer running OpenFM-TNC and the command port to 8300.
-3. Winlink Express insists on a program file even though it will not
-   use it. Point **Vara Program File** at any small program that exits
-   at once (under Wine, a copy of `C:\windows\system32\hostname.exe`
-   works), and untick **Automatically launch Vara … TNC when session is
-   opened**.
-4. The receiving station must have its P2P session open and listening,
-   or the incoming connection will sit idle.
+| Session | Use it for |
+|---|---|
+| **Vara FM P2P** | Direct station-to-station messages with another OpenFM-TNC station |
+| **Vara FM Winlink** | A gateway that runs OpenFM-TNC (not existing RMS gateways) |
+| **Vara FM Radio-only**, **Vara FM RMS Post Office** | The same, for radio-only or post-office use with a gateway that runs OpenFM-TNC |
+
+#### Placeholder program file (needed when no VARA is installed)
+
+Winlink Express will not save its Vara FM TNC setup without a program file,
+and complains that the VARA program file was not found. It only runs that
+file when automatic launch is on, so with automatic launch off you can give
+it any small program that exits at once:
+
+* **Windows:** `C:\Windows\System32\hostname.exe` is on every Windows
+  system. If you prefer a clearly named file, copy it, for example to
+  `C:\OpenTNC\tnc-placeholder.exe`, and select the copy.
+* **Wine:** the same file is in the Wine drive, at
+  `~/.wine/drive_c/windows/system32/hostname.exe`, which Winlink Express
+  sees as `C:\windows\system32\hostname.exe`. To make a clearly named
+  copy:
+
+  ```bash
+  mkdir -p ~/.wine/drive_c/OpenTNC
+  cp ~/.wine/drive_c/windows/system32/hostname.exe ~/.wine/drive_c/OpenTNC/tnc-placeholder.exe
+  ```
+
+If VARA is installed on the same computer, still point the program file at
+the placeholder, so Winlink Express can never start VARA by mistake while
+OpenFM-TNC is using the same ports.
+
+#### Setting up the session
+
+1. Start OpenFM-TNC first. Winlink Express will not start it for you.
+2. Open the **Vara FM P2P** session (or one of the others above).
+3. Open the session's **Settings → TNC setup** dialog.
+4. Set the TNC address to `127.0.0.1` (or the address of the computer
+   running OpenFM-TNC) and the command port to `8300`, or whatever you
+   gave `--cmd-port`. The data port is always the command port + 1.
+5. Set the program file to the placeholder.
+6. Untick **Automatically launch Vara FM TNC when session is opened**. Leave the "show TNC screen" option off too: there is
+   no window to show.
+7. Save, then close and reopen the session. The log should say it
+   connected to the TNC, and the session shows the TNC's `SN` and
+   `BITRATE` reports while connected.
+8. On the receiving station, open the P2P session and start listening;
+   an incoming connection to a station that is not listening will sit
+   idle.
+
+#### Common errors
+
+| Message | Cause |
+|---|---|
+| "The VARA TNC program file was not found", "Cannot find the VARAFM.exe TNC program", "Missing program path" | No program file selected, or automatic launch is still on. Select the placeholder and untick automatic launch. |
+| "Cannot open connection to the VARA FM TNC command port", "Unable to open Vara data port" | OpenFM-TNC is not running, or the address or port does not match `--cmd-port`. |
+| The connection never completes | The other station is not listening, or is not running OpenFM-TNC. |
 
 If Winlink Express runs on another computer, start the TNC with
 `--host 0.0.0.0` so it accepts connections from the network. The host
 ports have no password, so only do this on a trusted network.
 
-These steps were written against Winlink Express 1.8.6.
+These steps were written against Winlink Express 1.8.6. Dialog and option
+names can differ in other versions.
 
 ### Testing P2P on one computer
 
