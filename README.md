@@ -13,6 +13,12 @@ not over-the-air compatible with proprietary modems. Its *host* interface
 follows the widely used text command set of soundcard ARQ TNCs (command port +
 data port), so existing client software can drive it.
 
+## Status
+
+* Working with Winlink Express version 1.8.6.0.
+* Local communication tested and verified: Winlink P2P message transfer between two TNCs on one computer.
+* Pending: radio (on-air) test.
+
 ## Features
 
 * **OFDM physical layer** for the FM audio channel, at 48 kHz with 46.875 Hz
@@ -220,7 +226,7 @@ If Winlink Express runs on another computer, start the TNC with
 `--host 0.0.0.0` so it accepts connections from the network. The host
 ports have no password, so only do this on a trusted network.
 
-These steps were written against Winlink Express 1.8.6. Dialog and option
+These steps were written against Winlink Express 1.8.6.0. Dialog and option
 names can differ in other versions.
 
 ### Testing P2P on one computer
